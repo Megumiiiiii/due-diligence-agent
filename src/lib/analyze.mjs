@@ -36,6 +36,39 @@ function pickCategory(categories = []) {
   return clean.find((c) => !CATEGORY_NOISE.test(c)) || clean[0] || null;
 }
 
+/**
+ * Wallet facts, including the exposure to the token under review. The fact path
+ * must point at the exact entry inside the call summary (`top.<idx>.value_usd`),
+ * otherwise the audit re-reads an array and every wallet that really holds the
+ * token fails verification. Exported so this path has a unit test.
+ */
+export function addWalletFacts(facts, balances, address, add) {
+  const b = balances.summary || {};
+  add('wallet_total_value_usd', 'Wallet value', b.total_value_usd, balances.callId, 'total_value_usd', usd(b.total_value_usd));
+  add('wallet_holdings', 'Wallet token count', b.total_holdings, balances.callId, 'total_holdings', Number(b.total_holdings || 0).toLocaleString('en-US'));
+  add('wallet_top_symbol', 'Largest wallet position', b.top?.[0]?.symbol, balances.callId, 'top.0.symbol', String(b.top?.[0]?.symbol || 'n/a'));
+  add('wallet_top_share_pct', 'Largest position share', b.top?.[0]?.share_pct, balances.callId, 'top.0.share_pct', pctRaw(b.top?.[0]?.share_pct));
+
+  const heldIdx = (b.top || []).findIndex((t) => t.address === address);
+  if (heldIdx < 0) return;
+  const held = b.top[heldIdx];
+  add('wallet_token_value_usd', 'Wallet exposure to token', held.value_usd, balances.callId, `top.${heldIdx}.value_usd`, usd(held.value_usd));
+
+  const total = n(b.total_value_usd);
+  if (total > 0 && n(held.value_usd) !== null) {
+    const share = (held.value_usd / total) * 100;
+    facts.derived('wallet_token_share_pct', {
+      label: 'Wallet exposure share',
+      value: Number(share.toFixed(2)),
+      display: pctRaw(share),
+      inputs: ['wallet_token_value_usd', 'wallet_total_value_usd'],
+      calls: [balances.callId],
+      formula: 'token value / wallet value * 100',
+      verify: () => (held.value_usd / total) * 100,
+    });
+  }
+}
+
 export async function analyze(input, options = {}) {
   const {
     wallet = null,
@@ -326,26 +359,7 @@ export async function analyze(input, options = {}) {
   add('self_rank', 'Rank in peer sample', peersS.self_rank_in_sample, categoryMarkets?.callId, 'self_rank_in_sample', `#${peersS.self_rank_in_sample ?? 'n/a'}`);
   add('self_market_cap_usd', 'Market cap in peer sample', peersS.self_market_cap_usd, categoryMarkets?.callId, 'self_market_cap_usd', usd(peersS.self_market_cap_usd));
 
-  if (balances?.ok) {
-    const b = balances.summary;
-    add('wallet_total_value_usd', 'Wallet value', b.total_value_usd, balances.callId, 'total_value_usd', usd(b.total_value_usd));
-    add('wallet_holdings', 'Wallet token count', b.total_holdings, balances.callId, 'total_holdings', Number(b.total_holdings || 0).toLocaleString('en-US'));
-    add('wallet_top_symbol', 'Largest wallet position', b.top?.[0]?.symbol, balances.callId, 'top.0.symbol', String(b.top?.[0]?.symbol || 'n/a'));
-    add('wallet_top_share_pct', 'Largest position share', b.top?.[0]?.share_pct, balances.callId, 'top.0.share_pct', pctRaw(b.top?.[0]?.share_pct));
-    const held = (b.top || []).find((t) => t.address === address);
-    if (held) {
-      add('wallet_token_value_usd', 'Wallet exposure to token', held.value_usd, balances.callId, 'top', usd(held.value_usd));
-      facts.derived('wallet_token_share_pct', {
-        label: 'Wallet exposure share',
-        value: Number(((held.value_usd / b.total_value_usd) * 100).toFixed(2)),
-        display: pctRaw((held.value_usd / b.total_value_usd) * 100),
-        inputs: ['wallet_token_value_usd', 'wallet_total_value_usd'],
-        calls: [balances.callId],
-        formula: 'token value / wallet value * 100',
-        verify: () => (held.value_usd / b.total_value_usd) * 100,
-      });
-    }
-  }
+  if (balances?.ok) addWalletFacts(facts, balances, address, add);
   if (pnl?.ok) {
     add('wallet_realized_pnl_usd', 'Realized PnL', pnl.summary.total_realized_pnl_usd, pnl.callId, 'total_realized_pnl_usd', usd(pnl.summary.total_realized_pnl_usd));
     add('wallet_unrealized_pnl_usd', 'Unrealized PnL', pnl.summary.total_unrealized_pnl_usd, pnl.callId, 'total_unrealized_pnl_usd', usd(pnl.summary.total_unrealized_pnl_usd));
