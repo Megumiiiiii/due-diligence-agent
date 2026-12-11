@@ -150,6 +150,20 @@ function renderVerdict(report) {
   $('#asset-name').textContent = `${token.name || token.symbol}`;
   $('#asset-meta').textContent = `${token.symbol} · ${token.address.slice(0, 6)}…${token.address.slice(-4)} · ${token.network}`;
 
+  const links = $('#asset-links');
+  links.innerHTML = '';
+  const addLink = (href, text) => {
+    if (!href) return;
+    const a = document.createElement('a');
+    a.href = href;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.textContent = text;
+    links.append(a);
+  };
+  addLink(token.geckoterminal_url, 'GeckoTerminal ↗');
+  addLink(token.coingecko_url, 'CoinGecko ↗');
+
   const band = $('#band');
   band.textContent = verdict.band;
   band.dataset.tone = toneFor(verdict.score);
@@ -302,6 +316,34 @@ async function run(token, wallet) {
   }
 }
 
+/* ---------------- autonomous watch runs ---------------- */
+
+async function loadRuns() {
+  try {
+    const res = await fetch('/api/runs');
+    if (!res.ok) return;
+    const { runs } = await res.json();
+    if (!runs?.length) return;
+    const host = $('#runs-list');
+    host.innerHTML = '';
+    for (const run of runs) {
+      const when = String(run.at || '').replace('T', ' ').slice(0, 16);
+      const diff = run.error ? `failed: ${run.error}` : (run.diff || 'first run');
+      host.append(
+        el('div', 'run-row', `
+          <span class="run-sym">${esc(run.symbol || run.token || '?')}</span>
+          <span class="run-grade">${esc(run.grade || '–')}${run.score !== undefined && run.score !== null ? ` ${esc(String(run.score))}` : ''}</span>
+          <span class="run-diff">${esc(diff)}</span>
+          <span class="run-time mono-xs">${esc(when)}</span>
+        `)
+      );
+    }
+    $('#runs-block').hidden = false;
+  } catch {
+    // The panel is optional: a missing runs.jsonl simply hides it.
+  }
+}
+
 /* ---------------- wiring ---------------- */
 
 $('#check-form').addEventListener('submit', (event) => {
@@ -348,6 +390,7 @@ tokenInput.addEventListener('input', fitInput);
 fitInput();
 
 renderExamples();
+loadRuns();
 
 const params = new URLSearchParams(window.location.search);
 if (params.get('token')) {

@@ -138,6 +138,31 @@ const server = createServer(async (req, res) => {
     return;
   }
 
+  if (req.method === 'GET' && url.pathname === '/api/runs') {
+    // The watch loop appends one JSON line per run; the UI shows the latest.
+    const limit = Math.min(50, Math.max(1, Number(url.searchParams.get('limit')) || 20));
+    try {
+      const text = await readFile(path.join(process.cwd(), 'runs', 'runs.jsonl'), 'utf8');
+      const runs = text
+        .split('\n')
+        .filter(Boolean)
+        .slice(-limit)
+        .map((line) => {
+          try {
+            return JSON.parse(line);
+          } catch {
+            return null;
+          }
+        })
+        .filter(Boolean)
+        .reverse();
+      json(res, 200, { runs });
+    } catch {
+      json(res, 200, { runs: [] });
+    }
+    return;
+  }
+
   if (url.pathname === '/api/analyze' || url.pathname === '/api/stream') {
     if (rateLimited(ip)) {
       json(res, 429, { error: 'Too many requests, wait a minute.' });

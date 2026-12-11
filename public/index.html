@@ -79,6 +79,7 @@
           <div class="verdict-head">
             <h2 id="asset-name">—</h2>
             <p id="asset-meta" class="mono-xs"></p>
+            <p id="asset-links" class="asset-links"></p>
           </div>
         </div>
         <div class="verdict-band">
@@ -117,6 +118,15 @@
       <div id="grounding" class="grounding"></div>
 
       <p class="run-meta mono-xs" id="run-meta"></p>
+    </section>
+
+    <section id="runs-block" class="block" hidden>
+      <h3 class="block-title">Autonomous watch runs</h3>
+      <p class="block-note">
+        Written by <code>--watch</code> mode to <code>runs/runs.jsonl</code>, newest first.
+        Each row is one scheduled run and the diff against the previous run of the same token.
+      </p>
+      <div id="runs-list" class="runs-list"></div>
     </section>
 
     <footer class="foot">
