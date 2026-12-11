@@ -121,11 +121,14 @@ export function composeDeterministic({ facts, verdict, meta }) {
 
   // 1. Verdict -------------------------------------------------------------
   section('Verdict');
+  // A component that could not be computed has no score_* fact; print n/a
+  // instead of throwing. A degraded run must still produce an honest memo.
+  const componentScore = (key) => (has(`score_${key}`) ? F(`score_${key}`) : 'n/a');
   p(
     `${F('name')} (${F('symbol')}) scores ${F('score')}/100 on this agent's rubric: grade ${F('grade')}, ${F('band')}.`
   );
   p(
-    `Coverage is ${F('coverage')}: liquidity ${F('score_liquidity')}, holder concentration ${F('score_holders')}, contract control ${F('score_security')}, tradability ${F('score_tradability')}. The weakest input is ${F('weakest_label')}, measured at ${has('weakest_driver') ? F('weakest_driver') : 'n/a'}.`
+    `Coverage is ${F('coverage')}: liquidity ${componentScore('liquidity')}, holder concentration ${componentScore('holders')}, contract control ${componentScore('security')}, tradability ${componentScore('tradability')}. The weakest input is ${has('weakest_label') ? F('weakest_label') : 'none available'}, measured at ${has('weakest_driver') ? F('weakest_driver') : 'n/a'}.`
   );
   p(
     verdict.flags.length

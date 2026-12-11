@@ -95,6 +95,13 @@ async function main() {
     onStep,
   });
 
+  // A fallback memo still carries the verdict and the ledger, but the run is
+  // degraded: say so on stderr and in the exit code so cron/watch can tell.
+  if (report.composer?.mode === 'fallback') {
+    process.stderr.write(`\n  degraded: the composer fell back (${report.composer.fallback}). The memo is incomplete.\n`);
+    process.exitCode = 1;
+  }
+
   if (!args.noSave) {
     const saved = saveRun({ report, ledger }, args.out || 'runs');
     process.stderr.write(`\n  saved: ${path.relative(process.cwd(), saved.memo)}\n`);
