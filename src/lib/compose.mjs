@@ -11,7 +11,9 @@
 import { pctRaw, usd } from './format.mjs';
 import { RUBRIC } from './verdict.mjs';
 
-export const CLAIM_RE = /([-+]?\$[\d][\d,.]*[KMB]?)|([-+]?[\d][\d,.]*\s?%)|([-+]?[\d][\d,.]*\s?x)/g;
+// A money/percent/multiple token. The `x` form needs a non-hex character after
+// it, otherwise a hex address such as 0xBADFf0eF... is read as "0x" (zero times).
+export const CLAIM_RE = /([-+]?\$[\d][\d,.]*[KMB]?)|([-+]?[\d][\d,.]*\s?%)|([-+]?[\d][\d,.]*\s?x)(?![\da-fA-F])/g;
 
 export function parseClaimToken(token) {
   let text = token.replace(/[$,%\s]/g, '').replace(/x$/i, '');
