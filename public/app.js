@@ -12,7 +12,11 @@ const esc = (value) =>
   String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const cites = (calls = []) =>
-  calls.map((c) => `<span class="cite" data-call="${esc(c)}" role="button" tabindex="0" title="Jump to ${esc(c)} in the evidence ledger">${esc(c)}</span>`).join('');
+  calls.length
+    ? `<span class="cites">${calls
+      .map((c) => `<span class="cite" data-call="${esc(c)}" role="button" tabindex="0" title="Jump to ${esc(c)} in the evidence ledger">${esc(c)}</span>`)
+      .join('')}</span>`
+    : '';
 
 const el = (tag, cls, html) => {
   const node = document.createElement(tag);

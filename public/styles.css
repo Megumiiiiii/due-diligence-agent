@@ -487,7 +487,7 @@ input[type="text"]:focus {
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--muted);
+  color: #5b564e;
   font-weight: 500;
 }
 
@@ -501,13 +501,15 @@ input[type="text"]:focus {
 }
 
 /* ---------- citations ---------- */
+.cites { white-space: nowrap; }
+
 .cite {
   cursor: pointer;
   display: inline-block;
   font-family: var(--mono);
   font-size: 10px;
   line-height: 1.4;
-  color: var(--muted);
+  color: #5f5a52;
   background: #f1eee7;
   border: 1px solid var(--line);
   border-radius: 4px;
