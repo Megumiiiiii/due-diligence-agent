@@ -250,6 +250,7 @@ export async function analyze(input, options = {}) {
 
   // rubric constants made explicit so prose can reference them
   addRubric('rubric_liquidity_floor', 'Liquidity floor', RUBRIC.liquidityFloorUsd, usdPlain(RUBRIC.liquidityFloorUsd));
+  addRubric('rubric_reference_order', 'Reference order size', RUBRIC.referenceOrderUsd, usd(RUBRIC.referenceOrderUsd));
   addRubric('rubric_liquidity_comfort', 'Liquidity comfort level', RUBRIC.liquidityComfortUsd, usdPlain(RUBRIC.liquidityComfortUsd));
   addRubric('rubric_top10_comfort', 'Top-10 comfort line', RUBRIC.top10ComfortPct, pctRaw(RUBRIC.top10ComfortPct, 0));
   addRubric('rubric_top10_elevated', 'Top-10 elevated line', RUBRIC.top10ElevatedPct, pctRaw(RUBRIC.top10ElevatedPct, 0));

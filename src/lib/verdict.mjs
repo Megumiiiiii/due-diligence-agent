@@ -16,6 +16,7 @@ export const RUBRIC = {
   liquidityFloorUsd: 100_000,
   liquidityComfortUsd: 500_000,
   liquidityScale: [10_000, 10_000_000],
+  referenceOrderUsd: 10_000,
   top10ComfortPct: 25,
   top10HighPct: 60,
   top10ElevatedPct: 35,
@@ -48,7 +49,7 @@ export function buildVerdict({ facts, categories = [], symbol }) {
     if (liquidity < 25_000) {
       flag('critical', 'liquidity_critical', `On-chain liquidity is ${usd(liquidity)}: exiting a meaningful position would move price hard.`, ['liquidity_total_usd']);
     } else if (liquidity < RUBRIC.liquidityFloorUsd) {
-      flag('high', 'liquidity_thin', `On-chain liquidity is only ${usd(liquidity)}, below the ${usd(RUBRIC.liquidityFloorUsd)} floor a $10K order needs.`, ['liquidity_total_usd', 'rubric_liquidity_floor']);
+      flag('high', 'liquidity_thin', `On-chain liquidity is only ${usd(liquidity)}, below the ${usd(RUBRIC.liquidityFloorUsd)} floor a ${usd(RUBRIC.referenceOrderUsd)} order needs.`, ['liquidity_total_usd', 'rubric_liquidity_floor', 'rubric_reference_order']);
     }
   } else {
     flag('medium', 'liquidity_unknown', 'Liquidity could not be measured because the pool data call failed.', []);
