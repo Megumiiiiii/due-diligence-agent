@@ -4,7 +4,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Ledger } from '../src/lib/ledger.mjs';
 import { Facts } from '../src/lib/facts.mjs';
-import { auditProse, parseClaimToken, validateLlmMemo } from '../src/lib/compose.mjs';
+import { addWalletFacts } from '../src/lib/analyze.mjs';
+import { buildVerdict, RUBRIC } from '../src/lib/verdict.mjs';
+import { auditProse, CLAIM_RE, composeDeterministic, parseClaimToken, validateLlmMemo } from '../src/lib/compose.mjs';
 
 function fixture() {
   const ledger = new Ledger();
@@ -38,6 +40,12 @@ test('claim tokens parse currency, percent, multiple and suffix forms', () => {
   assert.equal(parseClaimToken('40.4%'), 40.4);
   assert.equal(parseClaimToken('0.24x'), 0.24);
   assert.equal(parseClaimToken('$1,234.50'), 1234.5);
+});
+
+test('a hex address is not read as a numeric claim', () => {
+  assert.deepEqual('0xBADFf0eF41D2A68F22De21EAbca8A59Aaf495cF0'.match(CLAIM_RE), null);
+  assert.deepEqual('0.24x sell volume'.match(CLAIM_RE), ['0.24x']);
+  assert.deepEqual('2x and 40.4%'.match(CLAIM_RE), ['2x', '40.4%']);
 });
 
 test('every source fact re-reads its call summary', () => {
@@ -139,4 +147,92 @@ test('LLM draft that only reuses cited facts is accepted', () => {
     facts
   );
   assert.equal(result.ok, true, JSON.stringify(result.problems));
+});
+
+test('wallet that really holds the token passes the fact audit', () => {
+  const ledger = new Ledger();
+  const call = ledger.record({
+    label: 'Wallet balances',
+    path: '/onchain/wallets/W/balances',
+    params: {},
+    status: 200,
+    ok: true,
+    ms: 10,
+    raw: {},
+  });
+  call.summary = {
+    wallet_address: 'W',
+    total_value_usd: 2000,
+    total_holdings: 2,
+    top: [
+      { symbol: 'SOL', name: 'Solana', address: 'So11111111111111111111111111111111111111112', value_usd: 500, share_pct: 25 },
+      { symbol: 'BONK', name: 'Bonk', address: 'TOKENmint', value_usd: 1500, share_pct: 75 },
+    ],
+  };
+  const facts = new Facts(ledger);
+  const add = (key, label, value, callId, factPath, display) => {
+    if (value === null || value === undefined) return;
+    facts.add(key, { label, value, display, callId, path: factPath });
+  };
+  addWalletFacts(facts, { callId: call.id, summary: call.summary }, 'TOKENmint', add);
+
+  assert.equal(facts.get('wallet_token_value_usd').path, 'top.1.value_usd');
+  assert.equal(facts.get('wallet_token_share_pct').value, 75);
+  const audit = facts.audit();
+  assert.equal(audit.ok, true, JSON.stringify(audit.checks.filter((c) => !c.ok)));
+});
+
+test('a zero-value wallet does not produce a NaN exposure share', () => {
+  const ledger = new Ledger();
+  const call = ledger.record({ label: 'Wallet balances', path: '/x', params: {}, status: 200, ok: true, ms: 1, raw: {} });
+  call.summary = { total_value_usd: 0, total_holdings: 1, top: [{ symbol: 'BONK', address: 'TOKENmint', value_usd: 0, share_pct: null }] };
+  const facts = new Facts(ledger);
+  const add = (key, label, value, callId, factPath, display) => {
+    if (value === null || value === undefined) return;
+    facts.add(key, { label, value, display, callId, path: factPath });
+  };
+  addWalletFacts(facts, { callId: call.id, summary: call.summary }, 'TOKENmint', add);
+  assert.equal(facts.has('wallet_token_share_pct'), false);
+});
+
+test('thin liquidity ($50K) risk prose stays grounded', () => {
+  const ledger = new Ledger();
+  const call = ledger.record({ label: 'market', path: '/x', params: {}, status: 200, ok: true, ms: 1, raw: {} });
+  call.summary = { liquidity: 50_000 };
+  const facts = new Facts(ledger);
+  facts.add('liquidity_total_usd', { label: 'Measured liquidity', value: 50_000, display: '$50K', callId: call.id, path: 'liquidity' });
+  facts.addRubric('rubric_liquidity_floor', { label: 'Liquidity floor', value: RUBRIC.liquidityFloorUsd, display: '$100K' });
+  facts.addRubric('rubric_reference_order', { label: 'Reference order size', value: RUBRIC.referenceOrderUsd, display: '$10K' });
+
+  const verdict = buildVerdict({ facts, categories: [], symbol: 'THIN' });
+  const thin = verdict.flags.find((f) => f.code === 'liquidity_thin');
+  assert.ok(thin, 'expected a liquidity_thin flag at $50K');
+  const audit = auditProse(
+    [{ heading: 'Key risks', bullets: [{ text: `HIGH — ${thin.message}`, facts: thin.facts, calls: thin.calls }] }],
+    facts
+  );
+  assert.equal(audit.ok, true, JSON.stringify(audit.failures));
+});
+
+test('composer survives a 3/4 coverage verdict instead of throwing', () => {
+  const ledger = new Ledger();
+  const call = ledger.record({ label: 'x', path: '/x', params: {}, status: 200, ok: true, ms: 1, raw: {} });
+  call.summary = { v: 1 };
+  const facts = new Facts(ledger);
+  const add = (key, value, display) => facts.add(key, { label: key, value, display, callId: call.id, path: 'v' });
+  add('name', 'Thin Token', 'Thin Token');
+  add('symbol', 'THIN', 'THIN');
+  add('score', 42, '42');
+  add('grade', 'D', 'D');
+  add('band', 'High risk', 'High risk');
+  add('coverage', '3/4 components', '3/4 components');
+  add('score_liquidity', 30, '30/100');
+  add('score_holders', 40, '40/100');
+  add('score_tradability', 55, '55/100');
+  // score_security is absent: the security component could not be computed
+  facts.derived('weakest_label', { label: 'w', value: 'Liquidity', display: 'Liquidity (30/100)', calls: [call.id], formula: 'x', verify: () => 'Liquidity' });
+
+  const verdict = { score: 42, grade: 'D', band: 'High risk', coverage: '3/4 components', components: [], flags: [], weakest: null };
+  const memo = composeDeterministic({ facts, verdict, meta: { symbol: 'THIN', name: 'Thin Token', address: 'addr', network: 'solana' } });
+  assert.match(memo.sections[0].paragraphs[1].text, /contract control n\/a/);
 });
