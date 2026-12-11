@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Due Diligence — a Solana token agent</title>
+  <meta name="description" content="An agent that reads CoinGecko on-chain data and writes a due-diligence memo where every number traces to one API call." />
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2314120f'/%3E%3Cpath d='M9 21.5 15.5 9l7 12.5' stroke='%23f6f4ef' stroke-width='2.2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="mark">
+        <span class="mark-dot"></span>
+        <span>Due Diligence</span>
+      </div>
+      <span class="badge-quiet">Solana</span>
+    </header>
+
+    <section class="hero">
+      <h1>Know what a token is<br />before you touch it.</h1>
+      <p class="lede">
+        The agent pulls CoinGecko on-chain data and writes a short memo. Every
+        figure links to the single API call that produced it.
+      </p>
+    </section>
+
+    <form id="check-form" class="card form" autocomplete="off">
+      <label class="field">
+        <span class="field-label">Token address or ticker</span>
+        <input id="token" name="token" type="text" placeholder="DezXAZ8… or BONK" spellcheck="false" required />
+      </label>
+
+      <button type="button" id="wallet-toggle" class="linkish" aria-expanded="false">
+        Add a wallet for exposure context
+      </button>
+
+      <label class="field wallet-row" id="wallet-row" hidden>
+        <span class="field-label">Wallet address (optional)</span>
+        <input id="wallet" name="wallet" type="text" placeholder="Solana wallet" spellcheck="false" />
+      </label>
+
+      <button id="submit" class="primary" type="submit">
+        <span class="primary-label">Run the agent</span>
+        <span class="spinner" hidden></span>
+      </button>
+
+      <p class="hint">
+        Reads live data. No sign-in, no wallet connection, no transaction.
+      </p>
+    </form>
+
+    <div id="examples" class="examples" hidden>
+      <span class="examples-label">Try</span>
+      <div id="example-chips" class="chips"></div>
+    </div>
+
+    <section id="progress" class="card progress" hidden aria-live="polite">
+      <div class="progress-head">
+        <span>Agent run</span>
+        <span id="progress-count" class="mono-xs"></span>
+      </div>
+      <ol id="steps" class="steps"></ol>
+    </section>
+
+    <div id="error" class="error" hidden></div>
+
+    <section id="result" hidden>
+      <article class="card verdict">
+        <div class="verdict-top">
+          <div class="grade-block">
+            <span class="grade-cap">Grade</span>
+            <span class="grade-line">
+              <span id="grade" class="grade">–</span>
+              <span id="score" class="score">/100</span>
+            </span>
+          </div>
+          <div class="verdict-head">
+            <h2 id="asset-name">—</h2>
+            <p id="asset-meta" class="mono-xs"></p>
+          </div>
+        </div>
+        <div class="verdict-band">
+          <span id="band" class="band">—</span>
+          <span id="coverage" class="coverage"></span>
+        </div>
+        <p id="verdict-line" class="verdict-line"></p>
+        <div id="metrics" class="metrics"></div>
+      </article>
+
+      <section class="block" id="memo-block">
+        <h3 class="block-title">The memo</h3>
+        <div id="memo" class="memo"></div>
+      </section>
+
+      <details id="evidence" class="card disclosure">
+        <summary>
+          <span>Evidence</span>
+          <span id="evidence-count" class="summary-note"></span>
+        </summary>
+        <p class="disclosure-note">
+          One row per API call. Citations like <span class="cite">c4</span> in the
+          memo resolve here, with the distilled response the claim was read from.
+        </p>
+        <div id="evidence-list" class="evidence-list"></div>
+      </details>
+
+      <details id="method" class="card disclosure">
+        <summary>
+          <span>Method &amp; limitations</span>
+          <span class="summary-note">read this</span>
+        </summary>
+        <ul id="method-list" class="bullets small"></ul>
+      </details>
+
+      <div id="grounding" class="grounding"></div>
+
+      <p class="run-meta mono-xs" id="run-meta"></p>
+    </section>
+
+    <footer class="foot">
+      <p>
+        Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a>.
+        On-chain data provided by <a href="https://www.geckoterminal.com/solana" target="_blank" rel="noopener">GeckoTerminal</a>.
+      </p>
+      <p class="foot-fine">
+        Scores and flags are this project's own rubric, not CoinGecko fields.
+        Nothing here is investment advice.
+      </p>
+    </footer>
+  </main>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>
