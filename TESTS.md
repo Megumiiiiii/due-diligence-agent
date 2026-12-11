@@ -12,6 +12,7 @@ Environment: Node `v22.22.1`, npm `9.2.0`, Linux x86_64, no runtime dependencies
 | Web server: page + JSON API | **200 OK**, real memo returned |
 | Web server: NDJSON progress stream | **25 events**, final `result` event |
 | `--watch` scheduler | **2 cycles**, per-run artefacts + change diff |
+| Sparse token — no CoinGecko category (BOB) | **7 calls, 66/66 facts**, peer section skipped honestly |
 | Error paths (bad mint, unknown ticker, bad wallet) | **specific errors**, no fabricated memo |
 | Adversarial: doctored memo | **rejected** by the prose audit |
 
@@ -415,7 +416,35 @@ The original sentence passes; the doctored one is rejected with the exact paragr
 
 ---
 
-## 9. What these tests do **not** prove
+## 9. Sparse-data token — no CoinGecko category
+
+Not every Solana token has a CoinGecko coin id, categories, or a full market record. The agent skips the peer comparison, keeps the on-chain sections, and says why:
+
+```
+$ node src/cli.mjs --token A3H3i6NApqJhuW17dXV6jdfKcJPmrRdz9dyAufWBXqnD
+# Due diligence memo — BOB (solana)
+
+`A3H3i6NApqJhuW17dXV6jdfKcJPmrRdz9dyAufWBXqnD` · solana · run 2026-12-11T16-46-08-679Z-BOB
+
+**Grade C — 55/100 — Elevated risk** · coverage 4/4 components
+
+_7 API calls (7 ok, 0 failed) · 4708 ms · composer: deterministic · claim audit: 66/66 facts, 29/29 numeric claims traced_
+
+## Verdict
+
+bob (BOB) scores 55/100 on this agent's rubric: grade C, Elevated risk. [c1, c3, c5]
+
+Coverage is 4/4 components: liquidity 6/100, holder concentration 65/100, contract control 100/100, tradability 45/100. The weakest input is Liquidity (6/100), measured at $15.57K. [c1, c3, c5]
+
+The agent raised 3 risk flags, ordered by severity below. [c3, c4, c5]
+
+```
+
+Every number still traces: `66/66 facts, 29/29 numeric claims`. The Snapshot section states that no category was returned instead of inventing a peer set.
+
+---
+
+## 10. What these tests do **not** prove
 
 - They do not prove CoinGecko's data is correct; they prove the memo matches the responses the agent received.
 - They do not prove the rubric is right. The rubric is published in the README and in `src/lib/verdict.mjs`, and it is explicitly not a CoinGecko field.
