@@ -118,6 +118,8 @@ main().catch((err) => {
   process.stderr.write(`\nerror: ${err.message}\n`);
   if (err.code === 'UNRESOLVED' || err.code === 'NOT_INDEXED') {
     process.stderr.write('hint: paste the full Solana mint address instead of the ticker.\n');
+  } else if (err.code === 'AUTH_ERROR') {
+    process.stderr.write('hint: check COINGECKO_API_KEY in .env (CoinGecko Pro key, sent as x-cg-pro-api-key).\n');
   }
   process.exit(1);
 });

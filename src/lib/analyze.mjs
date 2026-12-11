@@ -107,36 +107,56 @@ export async function analyze(input, options = {}) {
   };
 
   // ---- 1. Resolve input ---------------------------------------------------
+  // A ticker is only accepted when the resolved token's symbol (or name)
+  // actually matches the query. A fuzzy search hit is a candidate, never an
+  // answer: grading an asset the user did not ask for is the worst failure
+  // mode this agent can have.
   const isAddress = SOLANA_ADDRESS.test(query);
   let address = isAddress ? query : null;
   let symbol = null;
   let name = null;
   let coinId = null;
   let resolution = { kind: isAddress ? 'address' : 'ticker', query, calls: [] };
+  const candidates = [];
+  const unresolvedError = () => {
+    const list = [...new Set(candidates)].slice(0, 3);
+    const err = new Error(
+      `Could not resolve "${query}" to a Solana token address.${
+        list.length ? ` Closest matches: ${list.join(', ')}.` : ''
+      } Try pasting the mint address.`
+    );
+    err.code = 'UNRESOLVED';
+    err.candidates = list;
+    return err;
+  };
 
   if (isAddress) {
     resolution.address = address;
   } else {
     const search = await step('resolve', `Resolving "${query}" to a Solana token`, () => tools.searchCoins(query));
-    if (search?.ok && search.summary.matches.length) {
-      const exact = search.summary.matches.filter(
+    if (search?.ok) {
+      const matches = search.summary.matches || [];
+      for (const m of matches.slice(0, 3)) candidates.push(`${m.symbol} (${m.name})`);
+      const exact = matches.filter(
         (m) => String(m.symbol).toLowerCase() === query.toLowerCase()
       );
-      const pool = (exact.length ? exact : search.summary.matches)
+      const pool = (exact.length ? exact : matches)
         .slice()
         .sort((a, b) => (a.market_cap_rank ?? 1e9) - (b.market_cap_rank ?? 1e9))[0];
-      coinId = pool.id;
-      symbol = String(pool.symbol).toUpperCase();
-      name = pool.name;
-      resolution.calls.push(search.callId);
+      if (pool) {
+        coinId = pool.id;
+        symbol = String(pool.symbol).toUpperCase();
+        name = pool.name;
+        resolution.calls.push(search.callId);
 
-      if (pool.id) {
-        const detail = await step('coinmeta', 'Reading CoinGecko coin metadata', () => tools.coinDetail(pool.id));
-        if (detail?.ok) {
-          resolution.calls.push(detail.callId);
-          address = detail.summary.solana_address || null;
-          name = detail.summary.name || name;
-          symbol = detail.summary.symbol || symbol;
+        if (pool.id) {
+          const detail = await step('coinmeta', 'Reading CoinGecko coin metadata', () => tools.coinDetail(pool.id));
+          if (detail?.ok) {
+            resolution.calls.push(detail.callId);
+            address = detail.summary.solana_address || null;
+            name = detail.summary.name || name;
+            symbol = detail.summary.symbol || symbol;
+          }
         }
       }
     }
@@ -147,28 +167,50 @@ export async function analyze(input, options = {}) {
         resolution.calls.push(poolSearch.callId);
         address = poolSearch.summary.top_base_token || null;
         resolution.pool_name = poolSearch.summary.top_pool_name;
+        for (const p of (poolSearch.summary.pools || []).slice(0, 3)) if (p.name) candidates.push(p.name);
       }
     }
 
-    if (!address) {
-      const err = new Error(`Could not resolve "${query}" to a Solana token address. Try pasting the mint address.`);
-      err.code = 'UNRESOLVED';
-      throw err;
-    }
+    if (!address) throw unresolvedError();
     resolution.address = address;
+    resolution.candidates = [...new Set(candidates)].slice(0, 3);
   }
 
   // ---- 2. On-chain identity ----------------------------------------------
   const info = await step('info', 'Token identity, security flags, holder distribution', () => tools.tokenInfo(address));
   if (!info?.ok) {
+    const call = ledger.byId(info?.callId);
+    const status = call?.http_status;
+    const reason = info?.summary?.reason || call?.error || 'call failed';
+    if (status === 401 || status === 403 || /api key|api_key|authentication/i.test(String(reason))) {
+      const err = new Error(
+        `CoinGecko rejected the request as unauthenticated (${reason}). Check COINGECKO_API_KEY: this agent needs a CoinGecko Pro API key.`
+      );
+      err.code = 'AUTH_ERROR';
+      err.evidence = ledger.toJSON();
+      throw err;
+    }
     const err = new Error(
-      `CoinGecko has no on-chain record for ${address} on Solana (${info?.summary?.reason || 'call failed'}).`
+      `CoinGecko has no on-chain record for ${address} on Solana (${reason}).`
     );
     err.code = 'NOT_INDEXED';
     err.evidence = ledger.toJSON();
     throw err;
   }
   const infoS = info.summary;
+  if (!isAddress) {
+    const q = query.toLowerCase();
+    const resolvedSymbol = String(infoS.symbol || '').toLowerCase();
+    const resolvedName = String(infoS.name || '').toLowerCase();
+    if (resolvedSymbol !== q && resolvedName !== q) {
+      const err = unresolvedError();
+      err.message = `Could not resolve "${query}" to a Solana token address: best on-chain match was ${infoS.symbol || infoS.name || address}.${
+        err.candidates.length ? ` Closest matches: ${err.candidates.join(', ')}.` : ''
+      } Try pasting the mint address.`;
+      err.evidence = ledger.toJSON();
+      throw err;
+    }
+  }
   symbol = symbol || String(infoS.symbol || '').toUpperCase();
   name = name || infoS.name;
   coinId = coinId || infoS.coingecko_coin_id || null;
