@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadEnv } from './lib/env.mjs';
 import { analyze } from './lib/analyze.mjs';
+import { CoingeckoClient } from './lib/cg.mjs';
 import { llmConfig } from './lib/compose.mjs';
 
 loadEnv(process.cwd());
@@ -27,6 +28,11 @@ const inflight = new Map();
 const recent = new Map();
 const RESULT_TTL = 90_000;
 const RATE_LIMIT = { windowMs: 60_000, max: 40, hits: new Map() };
+// One client per server process: the throttle and the TTL cache are shared by
+// every request instead of being rebuilt per run.
+const sharedCg = process.env.COINGECKO_API_KEY
+  ? new CoingeckoClient({ apiKey: process.env.COINGECKO_API_KEY })
+  : null;
 
 function json(res, status, body) {
   const payload = JSON.stringify(body);
@@ -89,6 +95,7 @@ async function getReport(input) {
     minTradeUsd: input.minTradeUsd,
     ohlcvHours: input.ohlcvHours,
     env: process.env,
+    cg: sharedCg,
   }).then(({ report }) => {
     recent.set(key, { at: Date.now(), report });
     if (recent.size > 30) {
@@ -187,16 +194,41 @@ const server = createServer(async (req, res) => {
           'x-accel-buffering': 'no',
         });
         const write = (obj) => res.write(`${JSON.stringify(obj)}\n`);
+        const key = `${input.token}|${input.wallet || ''}|${input.minTradeUsd}`;
+        const cached = recent.get(key);
+        if (cached && Date.now() - cached.at < RESULT_TTL) {
+          write({ type: 'result', report: cached.report, cached: true });
+          res.end();
+          return;
+        }
+        const running = inflight.get(key);
+        if (running) {
+          try {
+            write({ type: 'result', report: await running, cached: true });
+          } catch (err) {
+            write({ type: 'error', message: err.message, code: err.code || null });
+          }
+          res.end();
+          return;
+        }
+        const run = analyze(input.token, {
+          wallet: input.wallet,
+          minTradeUsd: input.minTradeUsd,
+          ohlcvHours: input.ohlcvHours,
+          env: process.env,
+          cg: sharedCg,
+          onStep: write,
+        }).then(({ report }) => {
+          recent.set(key, { at: Date.now(), report });
+          if (recent.size > 30) {
+            const oldest = [...recent.entries()].sort((a, b) => a[1].at - b[1].at)[0];
+            if (oldest) recent.delete(oldest[0]);
+          }
+          return report;
+        }).finally(() => inflight.delete(key));
+        inflight.set(key, run);
         try {
-          const { report } = await analyze(input.token, {
-            wallet: input.wallet,
-            minTradeUsd: input.minTradeUsd,
-            ohlcvHours: input.ohlcvHours,
-            env: process.env,
-            onStep: write,
-          });
-          recent.set(`${input.token}|${input.wallet || ''}|${input.minTradeUsd}`, { at: Date.now(), report });
-          write({ type: 'result', report });
+          write({ type: 'result', report: await run });
         } catch (err) {
           write({ type: 'error', message: err.message, code: err.code || null });
         }

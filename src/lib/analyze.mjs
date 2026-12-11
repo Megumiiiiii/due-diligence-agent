@@ -77,15 +77,16 @@ export async function analyze(input, options = {}) {
     env = process.env,
     onStep = () => {},
     apiKey = env.COINGECKO_API_KEY,
+    cg: sharedCg = null,
   } = options;
 
-  if (!apiKey) throw new Error('COINGECKO_API_KEY is not set');
+  if (!apiKey && !sharedCg) throw new Error('COINGECKO_API_KEY is not set');
   const query = String(input || '').trim();
   if (!query) throw new Error('Token address or ticker is required');
 
   const startedAt = Date.now();
   const ledger = new Ledger();
-  const cg = new CoingeckoClient({ apiKey });
+  const cg = sharedCg || new CoingeckoClient({ apiKey });
   const tools = createTools({ cg, ledger });
 
   const steps = [];
