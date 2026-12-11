@@ -135,87 +135,102 @@ export function composeDeterministic({ facts, verdict, meta }) {
 
   // 2. Snapshot ------------------------------------------------------------
   section('Snapshot');
+  const holdersPhrase = has('holders_count') ? ` with ${F('holders_count')} holders` : '';
+  const trustPhrase = has('gt_score') ? ` and a GeckoTerminal trust score of ${F('gt_score')}` : '';
   if (has('category_list')) {
-    p(
-      `CoinGecko files ${F('name')} under ${F('category_list')}. On-chain it is a Solana SPL token with ${F('holders_count')} holders and a GeckoTerminal trust score of ${F('gt_score')}.`
-    );
+    p(`CoinGecko files ${F('name')} under ${F('category_list')}. On-chain it is a Solana SPL token${holdersPhrase}${trustPhrase}.`);
   } else {
-    p(
-      `${F('name')} is a Solana SPL token with ${F('holders_count')} holders and a GeckoTerminal trust score of ${F('gt_score')}. CoinGecko returns no category for it, so the peer comparison below is skipped.`
-    );
+    p(`${F('name')} is a Solana SPL token${holdersPhrase}${trustPhrase}. CoinGecko returns no category for it, so the peer comparison below is skipped.`);
   }
-  if (has('has_website')) {
-    p(
-      `Website: ${F('has_website')}. X account: ${F('has_twitter')}. Missing links are not proof of fraud, but they remove the cheapest way to check who is behind the token.`
-    );
+  if (has('has_website') && has('has_twitter')) {
+    p(`Website: ${F('has_website')}. X account: ${F('has_twitter')}. Missing links are not proof of fraud, but they remove the cheapest way to check who is behind the token.`);
   }
 
   // 3. Liquidity -----------------------------------------------------------
   if (has('liquidity_total_usd')) {
     section('Liquidity and market structure');
-    p(
-      `Measured on-chain liquidity is ${F('liquidity_total_usd')}. Among the ${F('pool_count')} deepest pools, ${F('top_pool_name')} on ${F('top_pool_dex')} holds ${F('top_pool_reserve_usd')}, or ${F('top_pool_share_pct')} of the liquidity in those pools.`
-    );
-    p(
-      `Spot price is ${F('price_usd')}, market cap ${F('market_cap_usd')} and fully diluted value ${F('fdv_usd')}. 24h volume is ${F('volume_24h_usd')}, equal to ${F('turnover_pct')} of liquidity — the figure that decides whether a mid-size order can leave without moving price.`
-    );
+    if (has('top_pool_name') && has('top_pool_reserve_usd') && has('top_pool_share_pct') && has('pool_count') && has('top_pool_dex')) {
+      p(`Measured on-chain liquidity is ${F('liquidity_total_usd')}. Among the ${F('pool_count')} deepest pools, ${F('top_pool_name')} on ${F('top_pool_dex')} holds ${F('top_pool_reserve_usd')}, or ${F('top_pool_share_pct')} of the liquidity in those pools.`);
+    } else {
+      p(`Measured on-chain liquidity is ${F('liquidity_total_usd')}. No individual pool could be resolved, so there is no venue breakdown for this token.`);
+    }
+    if (has('price_usd')) {
+      const capPhrase = has('market_cap_usd') && has('fdv_usd')
+        ? `, market cap ${F('market_cap_usd')} and fully diluted value ${F('fdv_usd')}`
+        : has('market_cap_usd')
+          ? `, market cap ${F('market_cap_usd')}`
+          : '';
+      const volumePhrase = has('volume_24h_usd')
+        ? has('turnover_pct')
+          ? ` 24h volume is ${F('volume_24h_usd')}, equal to ${F('turnover_pct')} of liquidity — the figure that decides whether a mid-size order can leave without moving price.`
+          : ` 24h volume is ${F('volume_24h_usd')}.`
+        : '';
+      p(`Spot price is ${F('price_usd')}${capPhrase}.${volumePhrase}`);
+    }
   }
 
   // 4. Holders -------------------------------------------------------------
   if (has('top10_pct')) {
     section('Holder base');
-    p(
-      `${F('holders_count')} addresses hold the token. The top 10 control ${F('top10_pct')} of supply, the largest single address holds ${F('top1_holder_pct')}, and ranks 11 to 20 add ${F('top11_20_pct')}.`
-    );
-    p(
-      `Against the rubric's comfort line of ${F('rubric_top10_comfort')}, a ${F('top10_pct')} top-10 share is ${verdict.components.find((c) => c.key === 'holders').score >= 65 ? 'inside tolerance' : 'a concentration problem'}: a few wallets could supply most of the sell side.`
-    );
+    const countPhrase = has('holders_count') ? `${F('holders_count')} addresses hold the token. ` : '';
+    const top1Phrase = has('top1_holder_pct') ? `, the largest single address holds ${F('top1_holder_pct')}` : '';
+    const midPhrase = has('top11_20_pct') ? `, and ranks 11 to 20 add ${F('top11_20_pct')}` : '';
+    p(`${countPhrase}The top 10 control ${F('top10_pct')} of supply${top1Phrase}${midPhrase}.`);
+    p(`Against the rubric's comfort line of ${F('rubric_top10_comfort')}, a ${F('top10_pct')} top-10 share is ${verdict.components.find((c) => c.key === 'holders').score >= 65 ? 'inside tolerance' : 'a concentration problem'}: a few wallets could supply most of the sell side.`);
   }
 
   // 5. Contract control ----------------------------------------------------
-  if (has('mint_authority')) {
+  if (has('mint_authority') && has('freeze_authority')) {
     section('Contract control');
-    p(
-      `Mint authority is ${F('mint_authority_label')} and freeze authority is ${F('freeze_authority_label')}. The trust score of ${F('gt_score')} breaks down into pool ${F('gt_pool')}, transactions ${F('gt_transaction')}, creation ${F('gt_creation')}, token info ${F('gt_info')} and holders ${F('gt_holders')}.`
-    );
-    p(
-      verdict.flags.some((f) => f.code === 'mint_authority_live' || f.code === 'freeze_authority_live')
-        ? 'A live authority is the difference between a token you hold and a token someone else can change under you; the risk list explains how to read it for this asset type.'
-        : 'Both authorities are revoked, so supply and transfers are fixed by the program rather than by a key holder.'
-    );
+    const subs = ['gt_pool', 'gt_transaction', 'gt_creation', 'gt_info', 'gt_holders'];
+    const breakdown = has('gt_score') && subs.every(has)
+      ? ` The trust score of ${F('gt_score')} breaks down into pool ${F('gt_pool')}, transactions ${F('gt_transaction')}, creation ${F('gt_creation')}, token info ${F('gt_info')} and holders ${F('gt_holders')}.`
+      : has('gt_score')
+        ? ` Its GeckoTerminal trust score is ${F('gt_score')}.`
+        : '';
+    p(`Mint authority is ${F('mint_authority_label')} and freeze authority is ${F('freeze_authority_label')}.${breakdown}`);
+    p(verdict.flags.some((f) => f.code === 'mint_authority_live' || f.code === 'freeze_authority_live')
+      ? 'A live authority is the difference between a token you hold and a token someone else can change under you; the risk list explains how to read it for this asset type.'
+      : 'Both authorities are revoked, so supply and transfers are fixed by the program rather than by a key holder.');
   }
 
   // 6. Price behaviour -----------------------------------------------------
-  if (has('period_change_pct')) {
+  if (has('period_change_pct') && has('low_usd') && has('high_usd') && has('last_close_usd')) {
     section('Price behaviour');
-    p(
-      `Over the last ${F('ohlcv_hours')} hourly candles the price ranged from ${F('low_usd')} to ${F('high_usd')}, closing at ${F('last_close_usd')}. That is ${F('period_change_pct')} across the window and ${F('drawdown_from_high_pct')} from the period high, with ${F('hourly_volatility_pct')} hourly volatility.`
-    );
-    if (has('sample')) {
-      p(
-        `The most recent ${F('sample')} trades above ${F('min_trade_display')} split into ${F('buys')} ${facts.get('buys').value === 1 ? 'buy' : 'buys'} and ${F('sells')} ${facts.get('sells').value === 1 ? 'sell' : 'sells'}: ${F('buy_volume_usd')} bought against ${F('sell_volume_usd')} sold, a net ${F('net_flow_usd')} across ${F('unique_traders')} distinct wallets.`
-      );
+    const window = has('ohlcv_hours') ? `Over the last ${F('ohlcv_hours')} hourly candles` : 'Over the candle window';
+    const drawdown = has('drawdown_from_high_pct') && has('hourly_volatility_pct')
+      ? ` That is ${F('period_change_pct')} across the window and ${F('drawdown_from_high_pct')} from the period high, with ${F('hourly_volatility_pct')} hourly volatility.`
+      : ` That is ${F('period_change_pct')} across the window.`;
+    p(`${window} the price ranged from ${F('low_usd')} to ${F('high_usd')}, closing at ${F('last_close_usd')}.${drawdown}`);
+    if (['sample', 'buys', 'sells', 'buy_volume_usd', 'sell_volume_usd', 'net_flow_usd', 'unique_traders', 'min_trade_display'].every(has)) {
+      p(`The most recent ${F('sample')} trades above ${F('min_trade_display')} split into ${F('buys')} ${facts.get('buys').value === 1 ? 'buy' : 'buys'} and ${F('sells')} ${facts.get('sells').value === 1 ? 'sell' : 'sells'}: ${F('buy_volume_usd')} bought against ${F('sell_volume_usd')} sold, a net ${F('net_flow_usd')} across ${F('unique_traders')} distinct wallets.`);
     }
   }
 
   // 7. Comparables ---------------------------------------------------------
-  if (has('median_market_cap_usd')) {
+  if (has('median_market_cap_usd') && has('category_primary')) {
     section('Comparables');
-    p(
-      `Inside CoinGecko's ${F('category_primary')} category the median market cap of the ${F('peer_sample')} largest peers is ${F('median_market_cap_usd')}, with a median 24h move of ${F('median_h24_pct')}. ${F('symbol')} ranks ${F('self_rank')} in that sample at ${F('self_market_cap_usd')}.`
-    );
+    const peers = has('peer_sample') ? `the ${F('peer_sample')} largest peers` : 'the largest peers';
+    const medianMove = has('median_h24_pct') ? `, with a median 24h move of ${F('median_h24_pct')}` : '';
+    const rank = has('self_rank') && has('self_market_cap_usd')
+      ? ` ${F('symbol')} ranks ${F('self_rank')} in that sample at ${F('self_market_cap_usd')}.`
+      : '';
+    p(`Inside CoinGecko's ${F('category_primary')} category the median market cap of ${peers} is ${F('median_market_cap_usd')}${medianMove}.${rank}`);
   }
 
   // 8. Wallet --------------------------------------------------------------
   if (has('wallet_total_value_usd')) {
     section('Wallet context');
-    p(
-      `The supplied wallet holds ${F('wallet_total_value_usd')} across ${F('wallet_holdings')} tokens, its largest position being ${F('wallet_top_symbol')} at ${F('wallet_top_share_pct')} of the portfolio. Realized PnL is ${F('wallet_realized_pnl_usd')} and unrealized PnL is ${F('wallet_unrealized_pnl_usd')}.`
-    );
-    if (has('wallet_token_share_pct')) {
-      p(
-        `Exposure to ${F('symbol')} is ${F('wallet_token_value_usd')}, or ${F('wallet_token_share_pct')} of the wallet — the position this memo is actually about.`
-      );
+    const count = has('wallet_holdings') ? ` across ${F('wallet_holdings')} tokens` : '';
+    const top = has('wallet_top_symbol') && has('wallet_top_share_pct')
+      ? `, its largest position being ${F('wallet_top_symbol')} at ${F('wallet_top_share_pct')} of the portfolio`
+      : '';
+    const pnlLine = has('wallet_realized_pnl_usd') && has('wallet_unrealized_pnl_usd')
+      ? ` Realized PnL is ${F('wallet_realized_pnl_usd')} and unrealized PnL is ${F('wallet_unrealized_pnl_usd')}.`
+      : '';
+    p(`The supplied wallet holds ${F('wallet_total_value_usd')}${count}${top}.${pnlLine}`);
+    if (has('wallet_token_share_pct') && has('wallet_token_value_usd')) {
+      p(`Exposure to ${F('symbol')} is ${F('wallet_token_value_usd')}, or ${F('wallet_token_share_pct')} of the wallet — the position this memo is actually about.`);
     }
   }
 

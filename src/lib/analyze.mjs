@@ -441,7 +441,30 @@ export async function analyze(input, options = {}) {
 
   // ---- 7. Memo + audits --------------------------------------------------
   const meta = { symbol, name, address, network: NETWORK, coinId };
-  const { memo, composer } = await composeMemo({ facts, verdict, meta, env });
+  let memo;
+  let composer;
+  try {
+    ({ memo, composer } = await composeMemo({ facts, verdict, meta, env }));
+  } catch (err) {
+    // A composer bug must not lose a completed investigation: fall back to a
+    // minimal memo that still carries the verdict and the evidence ledger.
+    composer = { mode: 'fallback', provider: null, model: null, fallback: String(err?.message || err) };
+    memo = {
+      mode: 'fallback',
+      title: `Due diligence memo — ${symbol} (${NETWORK})`,
+      subtitle: `${name} · ${address}`,
+      sections: [{
+        heading: 'Verdict',
+        paragraphs: [{
+          text: `The memo could not be composed automatically (${err?.message || 'composer error'}). The verdict, the fact table and the evidence ledger below are complete, so the run is still auditable.`,
+          calls: [],
+          facts: [],
+        }],
+      }],
+      limitations: ['Composer failed; the deterministic text could not be produced for this run. The raw facts and calls are still listed.'],
+      proseAudit: { total: 0, passed: 0, failures: [], ok: true },
+    };
+  }
   const factAudit = facts.audit();
 
   const report = {

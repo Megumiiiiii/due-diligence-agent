@@ -28,7 +28,7 @@ LLM-written "research" makes this worse: it produces confident numbers that nobo
 ```bash
 git clone <your-repo-url> due-diligence-agent
 cd due-diligence-agent
-npm install          # no runtime dependencies; this only creates package-lock
+npm install          # no runtime dependencies, nothing to download
 cp .env.example .env # then put your CoinGecko Pro key in COINGECKO_API_KEY
 npm start            # http://localhost:3000
 ```

@@ -2,7 +2,7 @@
 
 Everything below was produced by the code in this repository against the live CoinGecko Pro API on **11 December 2026**. Nothing here is a mock, a fixture, or a re-typed summary: the blocks are copied from terminal output and saved run artefacts.
 
-Environment: Node `v22.22.1`, npm `9.2.0`, Linux x86_64, no runtime dependencies.
+Environment: Node `v22.22.1`, npm `9.2.0`, Linux x86_64, no runtime dependencies. Prices move, so a rerun produces different numbers; every block below is a verbatim snapshot of the run that produced it.
 
 | Check | Result |
 | --- | --- |
