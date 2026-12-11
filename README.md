@@ -128,7 +128,7 @@ The product is Solana-native, not chain-agnostic with a Solana label:
 - **Holder accounts, not "holders" as an abstraction.** Top-10 concentration comes from the actual holder accounts, with the largest single address and its USD value.
 - **Liquidity is measured in Solana venues.** Pools are resolved to Raydium / Meteora / Orca and compared, so "one venue holds most of the exit route" is a visible fact rather than a guess.
 - **Wallets are read-only.** `balances` and `pnl` answer "what does this wallet hold and how has it done"; the agent never asks for a signature, never connects a wallet, and never sends a transaction.
-- Every token gets a GeckoTerminal deep link, so a reader can continue on-chain; the wallet's token accounts are the same ones any Solana explorer shows.
+- Every token gets a GeckoTerminal deep link (and a CoinGecko link when a coin id is known), rendered on the verdict card so a reader can continue on-chain; the wallet's token accounts are the same ones any Solana explorer shows.
 
 ---
 
@@ -143,7 +143,7 @@ Weights: liquidity 0.30, holder concentration 0.25, contract control 0.30, trada
 | Contract control | 100 minus 35 for live mint authority, 25 for live freeze authority, 15 (and 10 more) for a GT score under 40 (under 20) |
 | Tradability | base 60, +25 for daily turnover of 2–50% of liquidity, penalties for >20% daily move, one-sided flow (>4x either way), hourly volatility > 3% |
 
-Flags (severity, not score): liquidity under $100K (high) or $25K (critical), top-10 over 35% (medium) or 60% (high), single holder over 15%, live authorities (high for memecoins, medium for issued assets), one pool over 85% of liquidity, turnover under 1%, |24h| over 20%, no website and no X account, GT score under 40.
+Flags (severity, not score): liquidity under $100K (high) or $25K (critical), top-10 over 35% (medium) or 60% (high), single holder over 15%, live authorities (high for memecoins, medium for issued assets), one pool over 85% of liquidity, turnover under 1%, |24h| over 20%, no website and no X account, GT score under 40. The thin-liquidity flag quotes the $10K reference order size as a rubric fact (`rubric_reference_order`), so the number is cited like any other.
 
 These thresholds are constants in [`src/lib/verdict.mjs`](src/lib/verdict.mjs) and are surfaced in the memo as "rubric" facts, so they are never mistaken for API data.
 
@@ -167,10 +167,11 @@ It proves the memo's numbers match the responses the agent received. It does not
 
 ## Reliability
 
-- **Rate limits**: request throttle + TTL cache + in-flight de-duplication in the server (two judges clicking at once trigger one run).
-- **Failures are recorded, not smoothed over**: a failed call is a red row in the ledger, its facts are absent, the memo omits those sentences, and coverage drops (e.g. `3/4 components`).
+- **Rate limits**: request throttle + TTL cache shared by every request in the server, plus in-flight de-duplication on both `/api/analyze` and `/api/stream` (two judges clicking at once trigger one run).
+- **Failures are recorded, not smoothed over**: a failed call is a red row in the ledger, its facts are absent, the memo omits those sentences, and coverage drops (e.g. `3/4 components`). A missing component prints `n/a` instead of aborting the memo.
 - **Partial data is labelled**: a token with no CoinGecko metadata skips the peer comparison and says so.
-- **Honest empty states**: an unindexed mint or an unknown ticker returns a specific error (`NOT_INDEXED`, `UNRESOLVED`) with a hint, not a fabricated memo.
+- **Honest empty states**: an unindexed mint or a bad API key returns a specific error (`NOT_INDEXED`, `AUTH_ERROR`) with a hint, not a fabricated memo. A ticker is only accepted when the resolved token's symbol or name matches the query; a fuzzy search hit is listed as a candidate (`UNRESOLVED`) and never graded.
+- **Exit codes**: `0` for a complete run, `1` for a hard error *and* for a degraded run where the composer fell back (the memo says so). `--watch`/cron can tell the difference.
 - **Reproducible**: same inputs → same plan → same numbers; `evidence.json` contains the distilled response for every call.
 
 ---
