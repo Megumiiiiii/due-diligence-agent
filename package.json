@@ -1,0 +1,23 @@
+{
+  "name": "due-diligence-agent",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "An autonomous Solana token due-diligence agent. Every number in its memo is traceable to one CoinGecko API call.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "analyze": "node src/cli.mjs",
+    "watch": "node src/cli.mjs --watch config.json",
+    "test": "node test/grounding.test.mjs"
+  },
+  "keywords": [
+    "solana",
+    "coingecko",
+    "due-diligence",
+    "ai-agent"
+  ],
+  "license": "MIT"
+}

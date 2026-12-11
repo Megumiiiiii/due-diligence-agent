@@ -1,0 +1,14 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# dependencies
+node_modules/
+
+# generated runs (evidence.json + raw payloads can get large)
+runs/
+evidence/
+*.log
+.cache/
+.DS_Store

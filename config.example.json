@@ -1,0 +1,11 @@
+{
+  "interval_minutes": 10,
+  "tokens": [
+    "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+    "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh"
+  ],
+  "wallet": null,
+  "output_dir": "runs",
+  "min_trade_usd": 250,
+  "ohlcv_hours": 168
+}
