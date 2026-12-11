@@ -274,6 +274,7 @@ async function run(token, wallet) {
     const decoder = new TextDecoder();
     let buffer = '';
     let sawResult = false;
+    let sawError = false;
 
     for (;;) {
       const { value, done } = await reader.read();
@@ -287,10 +288,11 @@ async function run(token, wallet) {
         const event = JSON.parse(line);
         if (event.type === 'step') applyStep(event);
         else if (event.type === 'result') { sawResult = true; renderReport(event.report); }
-        else if (event.type === 'error') showError(event.message);
+        else if (event.type === 'error') { sawError = true; showError(event.message); }
       }
     }
-    if (!sawResult) showError('The agent stopped before writing a memo.');
+    // Never overwrite a specific UNRESOLVED/NOT_INDEXED message with a generic one.
+    if (!sawResult && !sawError) showError('The agent stopped before writing a memo.');
   } catch (err) {
     showError(err.message || 'Request failed');
   } finally {
