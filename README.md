@@ -4,6 +4,8 @@ An autonomous Solana token analyst. Give it a mint address or a ticker (optional
 
 Built for the CoinGecko × Superteam "Long Tail" hackathon, AI Agents track.
 
+**Showcase page:** https://megumiiiiii.github.io/due-diligence-agent/
+
 ![Verdict screen](docs/screens/verdict.png)
 
 ---
@@ -26,7 +28,7 @@ LLM-written "research" makes this worse: it produces confident numbers that nobo
 ## Quick start
 
 ```bash
-git clone <your-repo-url> due-diligence-agent
+git clone https://github.com/Megumiiiiii/due-diligence-agent due-diligence-agent
 cd due-diligence-agent
 npm install          # no runtime dependencies, nothing to download
 cp .env.example .env # then put your CoinGecko Pro key in COINGECKO_API_KEY

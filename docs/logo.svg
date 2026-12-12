@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Due Diligence agent">
+  <rect width="64" height="64" rx="15" fill="#0B0D10"/>
+  <!-- the claim checked out -->
+  <path d="M14.5 34 L26 45.5 L49.5 18.5" fill="none" stroke="#F7F9FB" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
