@@ -29,6 +29,9 @@
   .btn { text-decoration:none; font-weight:600; font-size:15px; padding:13px 22px; border-radius:12px; border:1px solid var(--line); color:var(--ink); background:var(--card); }
   .btn.primary { background:var(--ink); color:#FFFDF8; border-color:var(--ink); }
   .shot { width:100%; display:block; border-radius:18px; border:1px solid var(--line); background:#fff; box-shadow:0 18px 46px rgba(20,18,15,.10); }
+  .frame { max-height: 760px; overflow-y: auto; border-radius:18px; border:1px solid var(--line); background:#fff; box-shadow:0 18px 46px rgba(20,18,15,.10); }
+  .frame img { width:100%; display:block; }
+  .frame-hint { font-size:13px; color:var(--muted); margin:10px 0 0; }
   section { padding:44px 0; }
   h2 { font-size:24px; letter-spacing:-.02em; margin:0 0 10px; }
   .lede { color:var(--muted); margin:0 0 26px; max-width:720px; }
@@ -96,7 +99,8 @@
   <h2>One run, end to end</h2>
   <p class="lede">BONK, graded from live on-chain data. The memo is short on purpose; the evidence is
      one click away and each citation jumps to the call it names.</p>
-  <img class="shot" src="shot-verdict.png" alt="Verdict card and memo with citations">
+  <div class="frame"><img src="shot-verdict.png" alt="Verdict card and memo with citations"></div>
+  <p class="frame-hint">Scroll inside the frame — the whole result card, exactly as the app renders it.</p>
 </section>
 
 <section class="wrap">
