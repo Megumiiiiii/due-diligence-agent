@@ -32,6 +32,7 @@
   .frame { max-height: 760px; overflow-y: auto; border-radius:18px; border:1px solid var(--line); background:#fff; box-shadow:0 18px 46px rgba(20,18,15,.10); }
   .frame img { width:100%; display:block; }
   .frame-hint { font-size:13px; color:var(--muted); margin:10px 0 0; }
+  .demo { width:100%; display:block; border-radius:18px; border:1px solid var(--line); background:#000; box-shadow:0 18px 46px rgba(20,18,15,.14); }
   section { padding:44px 0; }
   h2 { font-size:24px; letter-spacing:-.02em; margin:0 0 10px; }
   .lede { color:var(--muted); margin:0 0 26px; max-width:720px; }
@@ -69,6 +70,17 @@
 </header>
 
 <div class="wrap"><img class="shot" src="shot-form.png" alt="The agent's form: paste a token address or ticker"></div>
+
+<section class="wrap" id="demo">
+  <h2>61-second walkthrough</h2>
+  <p class="lede">A real run, recorded in the app: run the agent on BONK, read the memo with its
+     citations, open the evidence ledger.</p>
+  <video class="demo" controls playsinline preload="metadata" poster="demo-poster.jpg">
+    <source src="demo.mp4" type="video/mp4">
+    Your browser cannot play this video. <a href="demo.mp4">Download it instead</a>.
+  </video>
+  <p class="frame-hint">Mirror: <a href="https://drive.google.com/open?id=1KfVwLPUfiU-egeYz0ZeTc7QE9VF3JNHe">Google Drive</a></p>
+</section>
 
 <section class="wrap" id="how">
   <h2>How it works</h2>

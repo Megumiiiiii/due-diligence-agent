@@ -5,6 +5,7 @@ An autonomous Solana token analyst. Give it a mint address or a ticker (optional
 Built for the CoinGecko × Superteam "Long Tail" hackathon, AI Agents track.
 
 **Showcase page:** https://megumiiiiii.github.io/due-diligence-agent/
+**Demo video (61s, narrated):** https://megumiiiiii.github.io/due-diligence-agent/#demo · [file](docs/demo.mp4)
 
 ![Verdict screen](docs/screens/verdict.png)
 
